@@ -145,6 +145,86 @@
 
         .comment { color: #666; font-style: italic; font-size: 0.8rem; }
 
+        /* Thumbnails */
+        .thumb-group { display: flex; gap: 4px; flex-wrap: wrap; }
+        .thumb {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+            object-fit: cover;
+            cursor: pointer;
+            border: 2px solid #eee;
+            transition: border-color 0.15s;
+        }
+        .thumb:hover { border-color: #2563eb; }
+        .no-photo { color: #ccc; font-size: 0.75rem; }
+
+        /* Photo upload area */
+        .photo-upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s;
+            margin-top: 4px;
+        }
+        .photo-upload-area:hover { border-color: #2563eb; }
+        .photo-upload-area.dragover { border-color: #2563eb; background: #f0f7ff; }
+        .photo-upload-label { font-size: 0.8rem; color: #888; }
+        .photo-preview-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+        .photo-preview-item {
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+        .photo-preview-item img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #eee;
+        }
+        .photo-preview-item .remove-photo {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #dc2626;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            line-height: 20px;
+            text-align: center;
+        }
+
+        /* Lightbox */
+        .lightbox-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+        .lightbox-overlay.active { display: flex; }
+        .lightbox-overlay img {
+            max-width: 90vw;
+            max-height: 90vh;
+            border-radius: 8px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
         /* Modal */
         .modal-overlay {
             display: none;
@@ -161,7 +241,7 @@
             border-radius: 16px;
             padding: 32px;
             width: 90%;
-            max-width: 560px;
+            max-width: 600px;
             max-height: 90vh;
             overflow-y: auto;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
@@ -197,6 +277,7 @@
             table { font-size: 0.78rem; }
             th, td { padding: 8px 10px; }
             .hide-mobile { display: none; }
+            .thumb { width: 36px; height: 36px; }
         }
     </style>
 </head>
@@ -221,6 +302,11 @@
 <div id="tables"></div>
 
 <div class="last-updated" id="lastUpdated"></div>
+
+<!-- Lightbox -->
+<div class="lightbox-overlay" id="lightbox" onclick="this.classList.remove('active')">
+    <img id="lightboxImg" src="" alt="Preview">
+</div>
 
 <!-- Add Category Modal -->
 <div class="modal-overlay" id="categoryModal">
@@ -282,6 +368,27 @@
             <label>Description</label>
             <textarea id="itemDesc" placeholder="Material description and specs..."></textarea>
         </div>
+
+        <!-- Item Photo -->
+        <div class="form-group">
+            <label>Item Photo (product/material)</label>
+            <div class="photo-upload-area" id="itemPhotoUpload" onclick="document.getElementById('itemPhotoInput').click()">
+                <div class="photo-upload-label">Click or drag photo here</div>
+                <input type="file" id="itemPhotoInput" accept="image/*" style="display:none" onchange="handlePhotoUpload(event, 'itemPhoto')">
+            </div>
+            <div class="photo-preview-row" id="itemPhotoPreview"></div>
+        </div>
+
+        <!-- Plan Photos -->
+        <div class="form-group">
+            <label>Plan Photos (drawing references, up to 3)</label>
+            <div class="photo-upload-area" id="planPhotoUpload" onclick="document.getElementById('planPhotoInput').click()">
+                <div class="photo-upload-label">Click or drag plan screenshots here</div>
+                <input type="file" id="planPhotoInput" accept="image/*" multiple style="display:none" onchange="handlePhotoUpload(event, 'planPhotos')">
+            </div>
+            <div class="photo-preview-row" id="planPhotosPreview"></div>
+        </div>
+
         <div class="form-group">
             <label>Supplier Link</label>
             <input type="text" id="itemSupplier" placeholder="https://...">
@@ -304,35 +411,145 @@
 </div>
 
 <script>
+// --- Photo temp storage for modal ---
+let tempItemPhoto = '';
+let tempPlanPhotos = [];
+
 // --- Data ---
 const DEFAULT_DATA = {
     project: "Komart Melrose Park",
     lastUpdated: new Date().toISOString(),
     categories: {
         "Tiles": [
-            { code: "T01", qty: 102, unit: "sqm", status: "Pending", description: "Internal wall grey tile Belga grey tile 121675 600x600", supplier: "beaumont-tiles.com.au", quoteLink: "", comments: "" },
-            { code: "T02", qty: 33.66, unit: "sqm", status: "Pending", description: "Terrazzo look tile light grey ceppo stone 1200x600", supplier: "", quoteLink: "", comments: "Please see the critical marked up tab" },
-            { code: "T03", qty: 13.53, unit: "sqm", status: "Pending", description: "T03 Floor Grey matt tile 600x600x10 incl 10% wastage", supplier: "", quoteLink: "", comments: "" },
-            { code: "Dark Grey Commercial", qty: 13.53, unit: "sqm", status: "Pending", description: "Dark Grey Commercial Tile — no specs on dwgs", supplier: "", quoteLink: "", comments: "" }
+            { code: "T01", qty: 102, unit: "sqm", status: "Pending", description: "Internal wall grey tile Belga grey tile 121675 600x600", supplier: "beaumont-tiles.com.au", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] },
+            { code: "T02", qty: 33.66, unit: "sqm", status: "Pending", description: "Terrazzo look tile light grey ceppo stone 1200x600", supplier: "", quoteLink: "", comments: "Please see the critical marked up tab", itemPhoto: "", planPhotos: [] },
+            { code: "T03", qty: 13.53, unit: "sqm", status: "Pending", description: "T03 Floor Grey matt tile 600x600x10 incl 10% wastage", supplier: "", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] },
+            { code: "Dark Grey Commercial", qty: 13.53, unit: "sqm", status: "Pending", description: "Dark Grey Commercial Tile — no specs on dwgs", supplier: "", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] }
         ],
         "Vinyl Tile": [
-            { code: "F01", qty: 102, unit: "sqm", status: "Pending", description: "F01 Floor warm grey vinyl tile 610x610x0.7 incl 10% wastage", supplier: "polyflor.com.au/products/7033/warm-grey", quoteLink: "", comments: "" },
-            { code: "F01-Coving", qty: 245.19, unit: "lnm", status: "Pending", description: "F01 matched coving incl 10% wastage", supplier: "", quoteLink: "", comments: "No confirmed coving H — assumed 100mm" },
-            { code: "F02", qty: 62.15, unit: "sqm", status: "Pending", description: "F02 Mezzanine Floor Gray Vinyl Flooring 457.2x914.4", supplier: "polyflor.com.au/products/5149/cool-ceppo", quoteLink: "", comments: "" },
-            { code: "F03", qty: 34.76, unit: "sqm", status: "Pending", description: "Wall (bulkhead) grey tile dark grey concrete 609.6", supplier: "polyflor.com.au/products/7038/dark-grey", quoteLink: "", comments: "" }
+            { code: "F01", qty: 102, unit: "sqm", status: "Pending", description: "F01 Floor warm grey vinyl tile 610x610x0.7 incl 10% wastage", supplier: "polyflor.com.au/products/7033/warm-grey", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] },
+            { code: "F01-Coving", qty: 245.19, unit: "lnm", status: "Pending", description: "F01 matched coving incl 10% wastage", supplier: "", quoteLink: "", comments: "No confirmed coving H — assumed 100mm", itemPhoto: "", planPhotos: [] },
+            { code: "F02", qty: 62.15, unit: "sqm", status: "Pending", description: "F02 Mezzanine Floor Gray Vinyl Flooring 457.2x914.4", supplier: "polyflor.com.au/products/5149/cool-ceppo", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] },
+            { code: "F03", qty: 34.76, unit: "sqm", status: "Pending", description: "Wall (bulkhead) grey tile dark grey concrete 609.6", supplier: "polyflor.com.au/products/7038/dark-grey", quoteLink: "", comments: "", itemPhoto: "", planPhotos: [] }
         ]
     }
 };
 
 function loadData() {
-    const saved = localStorage.getItem('boqData');
+    const saved = localStorage.getItem('boqData_v2');
     if (saved) return JSON.parse(saved);
+    // Migrate v1 data if exists
+    const v1 = localStorage.getItem('boqData');
+    if (v1) {
+        const d = JSON.parse(v1);
+        for (const cat in d.categories) {
+            d.categories[cat].forEach(item => {
+                if (!item.itemPhoto) item.itemPhoto = '';
+                if (!item.planPhotos) item.planPhotos = [];
+            });
+        }
+        localStorage.setItem('boqData_v2', JSON.stringify(d));
+        return d;
+    }
     return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
 
 function saveData(data) {
     data.lastUpdated = new Date().toISOString();
-    localStorage.setItem('boqData', JSON.stringify(data));
+    localStorage.setItem('boqData_v2', JSON.stringify(data));
+}
+
+// --- Image resize helper ---
+function resizeImage(file, maxW, maxH) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let w = img.width, h = img.height;
+                if (w > maxW) { h = h * maxW / w; w = maxW; }
+                if (h > maxH) { w = w * maxH / h; h = maxH; }
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', 0.7));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+// --- Photo upload handler ---
+async function handlePhotoUpload(event, type) {
+    const files = Array.from(event.target.files);
+    if (!files.length) return;
+
+    if (type === 'itemPhoto') {
+        const dataUrl = await resizeImage(files[0], 600, 600);
+        tempItemPhoto = dataUrl;
+        renderPhotoPreview('itemPhoto');
+    } else {
+        for (const file of files) {
+            if (tempPlanPhotos.length >= 3) break;
+            const dataUrl = await resizeImage(file, 800, 600);
+            tempPlanPhotos.push(dataUrl);
+        }
+        renderPhotoPreview('planPhotos');
+    }
+    event.target.value = '';
+}
+
+function renderPhotoPreview(type) {
+    if (type === 'itemPhoto') {
+        const container = document.getElementById('itemPhotoPreview');
+        if (tempItemPhoto) {
+            container.innerHTML = `<div class="photo-preview-item">
+                <img src="${tempItemPhoto}" alt="Item">
+                <button class="remove-photo" onclick="tempItemPhoto=''; renderPhotoPreview('itemPhoto')">x</button>
+            </div>`;
+        } else {
+            container.innerHTML = '';
+        }
+    } else {
+        const container = document.getElementById('planPhotosPreview');
+        container.innerHTML = tempPlanPhotos.map((p, i) => `<div class="photo-preview-item">
+            <img src="${p}" alt="Plan ${i+1}">
+            <button class="remove-photo" onclick="tempPlanPhotos.splice(${i},1); renderPhotoPreview('planPhotos')">x</button>
+        </div>`).join('');
+    }
+}
+
+// --- Drag and drop ---
+['itemPhotoUpload', 'planPhotoUpload'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('dragover'); });
+    el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+    el.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        el.classList.remove('dragover');
+        const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+        if (!files.length) return;
+        const type = id === 'itemPhotoUpload' ? 'itemPhoto' : 'planPhotos';
+        if (type === 'itemPhoto') {
+            tempItemPhoto = await resizeImage(files[0], 600, 600);
+            renderPhotoPreview('itemPhoto');
+        } else {
+            for (const file of files) {
+                if (tempPlanPhotos.length >= 3) break;
+                tempPlanPhotos.push(await resizeImage(file, 800, 600));
+            }
+            renderPhotoPreview('planPhotos');
+        }
+    });
+});
+
+// --- Lightbox ---
+function openLightbox(src) {
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.add('active');
 }
 
 // --- Render ---
@@ -384,11 +601,13 @@ function renderTables(data) {
             <table>
                 <thead>
                     <tr>
+                        <th>Photo</th>
                         <th>Code</th>
                         <th>Qty</th>
                         <th>Unit</th>
                         <th>Description</th>
                         <th>Status</th>
+                        <th class="hide-mobile">Plans</th>
                         <th class="hide-mobile">Supplier</th>
                         <th class="hide-mobile">Quote</th>
                         <th class="hide-mobile">Comments</th>
@@ -397,6 +616,14 @@ function renderTables(data) {
                 </thead>
                 <tbody>`;
         items.forEach((item, i) => {
+            const itemPhotoHtml = item.itemPhoto
+                ? `<img class="thumb" src="${item.itemPhoto}" alt="${item.code}" onclick="openLightbox('${item.itemPhoto.replace(/'/g, "\\'")}')">`
+                : '<span class="no-photo">No photo</span>';
+
+            const planPhotosHtml = (item.planPhotos && item.planPhotos.length)
+                ? `<div class="thumb-group">${item.planPhotos.map(p => `<img class="thumb" src="${p}" alt="Plan" onclick="openLightbox('${p.replace(/'/g, "\\'")}')">`).join('')}</div>`
+                : '<span class="no-photo">—</span>';
+
             const supplierDisplay = item.supplier
                 ? `<a class="link-icon" href="${item.supplier.startsWith('http') ? item.supplier : 'https://' + item.supplier}" target="_blank">Link</a>`
                 : '—';
@@ -404,10 +631,11 @@ function renderTables(data) {
                 ? `<a class="link-icon" href="${item.quoteLink.startsWith('http') ? item.quoteLink : 'https://' + item.quoteLink}" target="_blank">Link</a>`
                 : '—';
             html += `<tr>
+                <td>${itemPhotoHtml}</td>
                 <td><strong>${item.code}</strong></td>
                 <td>${parseFloat(item.qty).toFixed(2)}</td>
                 <td>${item.unit}</td>
-                <td style="max-width:240px">${item.description}</td>
+                <td style="max-width:220px">${item.description}</td>
                 <td>
                     <select class="status-badge ${statusClass(item.status)}" onchange="updateStatus('${cat}', ${i}, this.value)" style="border:none;cursor:pointer;font-weight:600">
                         ${['Pending','Quoted','Ordered','Received','N/A'].map(s =>
@@ -415,6 +643,7 @@ function renderTables(data) {
                         ).join('')}
                     </select>
                 </td>
+                <td class="hide-mobile">${planPhotosHtml}</td>
                 <td class="hide-mobile">${supplierDisplay}</td>
                 <td class="hide-mobile">${quoteDisplay}</td>
                 <td class="hide-mobile"><span class="comment">${item.comments || '—'}</span></td>
@@ -452,9 +681,13 @@ function openModal(type) {
         document.getElementById('itemSaveBtn').textContent = 'Add Item';
         document.getElementById('editIndex').value = '';
         document.getElementById('editCat').value = '';
+        tempItemPhoto = '';
+        tempPlanPhotos = [];
         ['itemCode','itemQty','itemDesc','itemSupplier','itemQuoteLink','itemComments'].forEach(id => document.getElementById(id).value = '');
         document.getElementById('itemStatus').value = 'Pending';
         document.getElementById('itemUnit').value = 'sqm';
+        renderPhotoPreview('itemPhoto');
+        renderPhotoPreview('planPhotos');
         document.getElementById('itemModal').classList.add('active');
     }
 }
@@ -498,6 +731,10 @@ function editItem(cat, idx) {
     document.getElementById('itemSupplier').value = item.supplier;
     document.getElementById('itemQuoteLink').value = item.quoteLink;
     document.getElementById('itemComments').value = item.comments;
+    tempItemPhoto = item.itemPhoto || '';
+    tempPlanPhotos = item.planPhotos ? [...item.planPhotos] : [];
+    renderPhotoPreview('itemPhoto');
+    renderPhotoPreview('planPhotos');
     document.getElementById('itemModal').classList.add('active');
 }
 
@@ -511,7 +748,9 @@ function saveItem() {
         description: document.getElementById('itemDesc').value.trim(),
         supplier: document.getElementById('itemSupplier').value.trim(),
         quoteLink: document.getElementById('itemQuoteLink').value.trim(),
-        comments: document.getElementById('itemComments').value.trim()
+        comments: document.getElementById('itemComments').value.trim(),
+        itemPhoto: tempItemPhoto,
+        planPhotos: [...tempPlanPhotos]
     };
     if (!item.code) { alert('Item code is required'); return; }
 
@@ -520,11 +759,9 @@ function saveItem() {
     const editCat = document.getElementById('editCat').value;
 
     if (editIdx !== '') {
-        // Editing existing
         if (editCat === cat) {
             data.categories[cat][parseInt(editIdx)] = item;
         } else {
-            // Moved to different category
             data.categories[editCat].splice(parseInt(editIdx), 1);
             data.categories[cat].push(item);
         }
