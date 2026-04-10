@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URBN BOQ Tracker — Komart Melrose Park</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #1a1a1a;
+            padding: 20px;
+        }
+        .header {
+            background: #1a1a1a;
+            color: #fff;
+            padding: 24px 32px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .header h1 { font-size: 1.4rem; font-weight: 700; }
+        .header .project-tag {
+            background: #e8b931;
+            color: #1a1a1a;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .header .date { font-size: 0.85rem; opacity: 0.7; }
+
+        .summary-bar {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .summary-card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 16px 24px;
+            flex: 1;
+            min-width: 140px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .summary-card .num { font-size: 1.8rem; font-weight: 700; }
+        .summary-card .label { font-size: 0.8rem; color: #666; margin-top: 4px; }
+        .summary-card.total .num { color: #1a1a1a; }
+        .summary-card.pending .num { color: #d97706; }
+        .summary-card.ordered .num { color: #2563eb; }
+        .summary-card.received .num { color: #16a34a; }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-primary { background: #1a1a1a; color: #fff; }
+        .btn-success { background: #16a34a; color: #fff; }
+        .btn-danger { background: #dc2626; color: #fff; font-size: 0.75rem; padding: 6px 12px; }
+        .btn-outline { background: #fff; color: #1a1a1a; border: 2px solid #ddd; }
+
+        .material-section {
+            background: #fff;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .material-header {
+            background: #f8f8f8;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #eee;
+            cursor: pointer;
+        }
+        .material-header h2 { font-size: 1.1rem; font-weight: 700; }
+        .material-header .badge {
+            background: #e5e7eb;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        th {
+            background: #fafafa;
+            padding: 10px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: #666;
+            border-bottom: 1px solid #eee;
+        }
+        td {
+            padding: 10px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            vertical-align: middle;
+        }
+        tr:hover td { background: #fafafa; }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-quoted { background: #dbeafe; color: #1e40af; }
+        .status-ordered { background: #e0e7ff; color: #3730a3; }
+        .status-received { background: #dcfce7; color: #166534; }
+        .status-na { background: #f3f4f6; color: #6b7280; }
+
+        .link-icon { color: #2563eb; text-decoration: none; font-weight: 600; }
+        .link-icon:hover { text-decoration: underline; }
+
+        .comment { color: #666; font-style: italic; font-size: 0.8rem; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 16px;
+            padding: 32px;
+            width: 90%;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .modal h3 { margin-bottom: 20px; font-size: 1.1rem; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 4px;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-family: inherit;
+        }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+        .form-row { display: flex; gap: 12px; }
+        .form-row .form-group { flex: 1; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+
+        .last-updated { text-align: center; color: #999; font-size: 0.75rem; margin-top: 24px; }
+
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .header { padding: 16px; }
+            .header h1 { font-size: 1.1rem; }
+            table { font-size: 0.78rem; }
+            th, td { padding: 8px 10px; }
+            .hide-mobile { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>URBN BOQ Tracker</h1>
+        <div class="date">Melrose Park Komart — G02 Ground Level</div>
+    </div>
+    <div class="project-tag">ACTIVE</div>
+</div>
+
+<div class="summary-bar" id="summaryBar"></div>
+
+<div class="controls">
+    <button class="btn btn-primary" onclick="openModal('category')">+ Add Material Type</button>
+    <button class="btn btn-outline" onclick="openModal('item')">+ Add Item</button>
+    <button class="btn btn-success" onclick="exportData()">Export JSON</button>
+</div>
+
+<div id="tables"></div>
+
+<div class="last-updated" id="lastUpdated"></div>
+
+<!-- Add Category Modal -->
+<div class="modal-overlay" id="categoryModal">
+    <div class="modal">
+        <h3>Add Material Type</h3>
+        <div class="form-group">
+            <label>Category Name</label>
+            <input type="text" id="catName" placeholder="e.g. Paint, Lighting, Joinery...">
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-outline" onclick="closeModals()">Cancel</button>
+            <button class="btn btn-primary" onclick="addCategory()">Add</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Item Modal -->
+<div class="modal-overlay" id="itemModal">
+    <div class="modal">
+        <h3 id="itemModalTitle">Add Item</h3>
+        <div class="form-group">
+            <label>Material Type</label>
+            <select id="itemCategory"></select>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Item Code</label>
+                <input type="text" id="itemCode" placeholder="e.g. T04">
+            </div>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="itemStatus">
+                    <option value="Pending">Pending</option>
+                    <option value="Quoted">Quoted</option>
+                    <option value="Ordered">Ordered</option>
+                    <option value="Received">Received</option>
+                    <option value="N/A">N/A</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Quantity</label>
+                <input type="number" id="itemQty" step="0.01" placeholder="0">
+            </div>
+            <div class="form-group">
+                <label>Unit</label>
+                <select id="itemUnit">
+                    <option value="sqm">sqm</option>
+                    <option value="lnm">lnm</option>
+                    <option value="ea">ea</option>
+                    <option value="m">m</option>
+                    <option value="lot">lot</option>
+                    <option value="set">set</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Description</label>
+            <textarea id="itemDesc" placeholder="Material description and specs..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>Supplier Link</label>
+            <input type="text" id="itemSupplier" placeholder="https://...">
+        </div>
+        <div class="form-group">
+            <label>Quotation Link</label>
+            <input type="text" id="itemQuoteLink" placeholder="https://...">
+        </div>
+        <div class="form-group">
+            <label>Comments</label>
+            <textarea id="itemComments" placeholder="Notes, clarifications..."></textarea>
+        </div>
+        <input type="hidden" id="editIndex" value="">
+        <input type="hidden" id="editCat" value="">
+        <div class="modal-actions">
+            <button class="btn btn-outline" onclick="closeModals()">Cancel</button>
+            <button class="btn btn-primary" id="itemSaveBtn" onclick="saveItem()">Add Item</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- Data ---
+const DEFAULT_DATA = {
+    project: "Komart Melrose Park",
+    lastUpdated: new Date().toISOString(),
+    categories: {
+        "Tiles": [
+            { code: "T01", qty: 102, unit: "sqm", status: "Pending", description: "Internal wall grey tile Belga grey tile 121675 600x600", supplier: "beaumont-tiles.com.au", quoteLink: "", comments: "" },
+            { code: "T02", qty: 33.66, unit: "sqm", status: "Pending", description: "Terrazzo look tile light grey ceppo stone 1200x600", supplier: "", quoteLink: "", comments: "Please see the critical marked up tab" },
+            { code: "T03", qty: 13.53, unit: "sqm", status: "Pending", description: "T03 Floor Grey matt tile 600x600x10 incl 10% wastage", supplier: "", quoteLink: "", comments: "" },
+            { code: "Dark Grey Commercial", qty: 13.53, unit: "sqm", status: "Pending", description: "Dark Grey Commercial Tile — no specs on dwgs", supplier: "", quoteLink: "", comments: "" }
+        ],
+        "Vinyl Tile": [
+            { code: "F01", qty: 102, unit: "sqm", status: "Pending", description: "F01 Floor warm grey vinyl tile 610x610x0.7 incl 10% wastage", supplier: "polyflor.com.au/products/7033/warm-grey", quoteLink: "", comments: "" },
+            { code: "F01-Coving", qty: 245.19, unit: "lnm", status: "Pending", description: "F01 matched coving incl 10% wastage", supplier: "", quoteLink: "", comments: "No confirmed coving H — assumed 100mm" },
+            { code: "F02", qty: 62.15, unit: "sqm", status: "Pending", description: "F02 Mezzanine Floor Gray Vinyl Flooring 457.2x914.4", supplier: "polyflor.com.au/products/5149/cool-ceppo", quoteLink: "", comments: "" },
+            { code: "F03", qty: 34.76, unit: "sqm", status: "Pending", description: "Wall (bulkhead) grey tile dark grey concrete 609.6", supplier: "polyflor.com.au/products/7038/dark-grey", quoteLink: "", comments: "" }
+        ]
+    }
+};
+
+function loadData() {
+    const saved = localStorage.getItem('boqData');
+    if (saved) return JSON.parse(saved);
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+function saveData(data) {
+    data.lastUpdated = new Date().toISOString();
+    localStorage.setItem('boqData', JSON.stringify(data));
+}
+
+// --- Render ---
+function render() {
+    const data = loadData();
+    renderSummary(data);
+    renderTables(data);
+    document.getElementById('lastUpdated').textContent =
+        'Last updated: ' + new Date(data.lastUpdated).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+    populateCategoryDropdown(data);
+}
+
+function renderSummary(data) {
+    let total = 0, pending = 0, quoted = 0, ordered = 0, received = 0;
+    for (const cat in data.categories) {
+        data.categories[cat].forEach(item => {
+            total++;
+            if (item.status === 'Pending') pending++;
+            else if (item.status === 'Quoted') quoted++;
+            else if (item.status === 'Ordered') ordered++;
+            else if (item.status === 'Received') received++;
+        });
+    }
+    document.getElementById('summaryBar').innerHTML = `
+        <div class="summary-card total"><div class="num">${total}</div><div class="label">Total Items</div></div>
+        <div class="summary-card pending"><div class="num">${pending}</div><div class="label">Pending</div></div>
+        <div class="summary-card ordered"><div class="num">${quoted + ordered}</div><div class="label">Quoted / Ordered</div></div>
+        <div class="summary-card received"><div class="num">${received}</div><div class="label">Received</div></div>
+    `;
+}
+
+function statusClass(s) {
+    return 'status-' + s.toLowerCase().replace('/', '');
+}
+
+function renderTables(data) {
+    let html = '';
+    for (const cat in data.categories) {
+        const items = data.categories[cat];
+        html += `<div class="material-section">
+            <div class="material-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? '' : 'none'">
+                <h2>${cat}</h2>
+                <div>
+                    <span class="badge">${items.length} items</span>
+                    <button class="btn btn-danger" style="margin-left:8px" onclick="event.stopPropagation(); deleteCategory('${cat}')">Remove</button>
+                </div>
+            </div>
+            <div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Qty</th>
+                        <th>Unit</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th class="hide-mobile">Supplier</th>
+                        <th class="hide-mobile">Quote</th>
+                        <th class="hide-mobile">Comments</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+        items.forEach((item, i) => {
+            const supplierDisplay = item.supplier
+                ? `<a class="link-icon" href="${item.supplier.startsWith('http') ? item.supplier : 'https://' + item.supplier}" target="_blank">Link</a>`
+                : '—';
+            const quoteDisplay = item.quoteLink
+                ? `<a class="link-icon" href="${item.quoteLink.startsWith('http') ? item.quoteLink : 'https://' + item.quoteLink}" target="_blank">Link</a>`
+                : '—';
+            html += `<tr>
+                <td><strong>${item.code}</strong></td>
+                <td>${parseFloat(item.qty).toFixed(2)}</td>
+                <td>${item.unit}</td>
+                <td style="max-width:240px">${item.description}</td>
+                <td>
+                    <select class="status-badge ${statusClass(item.status)}" onchange="updateStatus('${cat}', ${i}, this.value)" style="border:none;cursor:pointer;font-weight:600">
+                        ${['Pending','Quoted','Ordered','Received','N/A'].map(s =>
+                            `<option value="${s}" ${s === item.status ? 'selected' : ''}>${s}</option>`
+                        ).join('')}
+                    </select>
+                </td>
+                <td class="hide-mobile">${supplierDisplay}</td>
+                <td class="hide-mobile">${quoteDisplay}</td>
+                <td class="hide-mobile"><span class="comment">${item.comments || '—'}</span></td>
+                <td>
+                    <button class="btn btn-outline" style="padding:4px 10px;font-size:0.75rem" onclick="editItem('${cat}', ${i})">Edit</button>
+                    <button class="btn btn-danger" style="margin-left:4px" onclick="deleteItem('${cat}', ${i})">Del</button>
+                </td>
+            </tr>`;
+        });
+        html += `</tbody></table></div></div>`;
+    }
+    document.getElementById('tables').innerHTML = html;
+}
+
+function populateCategoryDropdown(data) {
+    const sel = document.getElementById('itemCategory');
+    sel.innerHTML = Object.keys(data.categories).map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+// --- Actions ---
+function updateStatus(cat, idx, value) {
+    const data = loadData();
+    data.categories[cat][idx].status = value;
+    saveData(data);
+    render();
+}
+
+function openModal(type) {
+    closeModals();
+    if (type === 'category') {
+        document.getElementById('categoryModal').classList.add('active');
+        document.getElementById('catName').value = '';
+    } else {
+        document.getElementById('itemModalTitle').textContent = 'Add Item';
+        document.getElementById('itemSaveBtn').textContent = 'Add Item';
+        document.getElementById('editIndex').value = '';
+        document.getElementById('editCat').value = '';
+        ['itemCode','itemQty','itemDesc','itemSupplier','itemQuoteLink','itemComments'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('itemStatus').value = 'Pending';
+        document.getElementById('itemUnit').value = 'sqm';
+        document.getElementById('itemModal').classList.add('active');
+    }
+}
+
+function closeModals() {
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+}
+
+function addCategory() {
+    const name = document.getElementById('catName').value.trim();
+    if (!name) return;
+    const data = loadData();
+    if (data.categories[name]) { alert('Category already exists'); return; }
+    data.categories[name] = [];
+    saveData(data);
+    closeModals();
+    render();
+}
+
+function deleteCategory(cat) {
+    if (!confirm(`Delete "${cat}" and all its items?`)) return;
+    const data = loadData();
+    delete data.categories[cat];
+    saveData(data);
+    render();
+}
+
+function editItem(cat, idx) {
+    const data = loadData();
+    const item = data.categories[cat][idx];
+    document.getElementById('itemModalTitle').textContent = 'Edit Item';
+    document.getElementById('itemSaveBtn').textContent = 'Save Changes';
+    document.getElementById('editIndex').value = idx;
+    document.getElementById('editCat').value = cat;
+    document.getElementById('itemCategory').value = cat;
+    document.getElementById('itemCode').value = item.code;
+    document.getElementById('itemQty').value = item.qty;
+    document.getElementById('itemUnit').value = item.unit;
+    document.getElementById('itemStatus').value = item.status;
+    document.getElementById('itemDesc').value = item.description;
+    document.getElementById('itemSupplier').value = item.supplier;
+    document.getElementById('itemQuoteLink').value = item.quoteLink;
+    document.getElementById('itemComments').value = item.comments;
+    document.getElementById('itemModal').classList.add('active');
+}
+
+function saveItem() {
+    const cat = document.getElementById('itemCategory').value;
+    const item = {
+        code: document.getElementById('itemCode').value.trim(),
+        qty: parseFloat(document.getElementById('itemQty').value) || 0,
+        unit: document.getElementById('itemUnit').value,
+        status: document.getElementById('itemStatus').value,
+        description: document.getElementById('itemDesc').value.trim(),
+        supplier: document.getElementById('itemSupplier').value.trim(),
+        quoteLink: document.getElementById('itemQuoteLink').value.trim(),
+        comments: document.getElementById('itemComments').value.trim()
+    };
+    if (!item.code) { alert('Item code is required'); return; }
+
+    const data = loadData();
+    const editIdx = document.getElementById('editIndex').value;
+    const editCat = document.getElementById('editCat').value;
+
+    if (editIdx !== '') {
+        // Editing existing
+        if (editCat === cat) {
+            data.categories[cat][parseInt(editIdx)] = item;
+        } else {
+            // Moved to different category
+            data.categories[editCat].splice(parseInt(editIdx), 1);
+            data.categories[cat].push(item);
+        }
+    } else {
+        data.categories[cat].push(item);
+    }
+
+    saveData(data);
+    closeModals();
+    render();
+}
+
+function deleteItem(cat, idx) {
+    if (!confirm('Delete this item?')) return;
+    const data = loadData();
+    data.categories[cat].splice(idx, 1);
+    saveData(data);
+    render();
+}
+
+function exportData() {
+    const data = loadData();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'boq_komart_' + new Date().toISOString().split('T')[0] + '.json';
+    a.click();
+}
+
+// Close modal on outside click
+document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) closeModals(); });
+});
+
+// Init
+render();
+</script>
+
+</body>
+</html>
